@@ -1,0 +1,111 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================================
+// Пользователи и роли
+// ============================================================
+
+model User {
+  id       Int        @id @default(autoincrement())
+  email    String     @unique @db.VarChar(255)
+  password String     @db.VarChar(255)
+  role     UserRole[]
+
+  createdEvents Calendar[]         @relation("CalendarCreatedBy")
+  participation EventParticipant[]
+  messages      ChatMessage[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz()
+  updatedAt DateTime @updatedAt      @db.Timestamptz()
+}
+
+model Role {
+  value       String     @id @db.VarChar(30)
+  description String     @db.VarChar(255)
+  users       UserRole[]
+}
+
+model UserRole {
+  user   User   @relation(fields: [userid], references: [id], onDelete: Cascade)
+  userid Int
+  role   Role   @relation(fields: [value], references: [value], onDelete: Cascade)
+  value  String @db.VarChar(30)
+
+  @@id([userid, value])
+}
+
+// ============================================================
+// Мероприятия
+// ============================================================
+
+model Calendar {
+  id          Int       @id @default(autoincrement())
+  title       String    @db.VarChar(100)
+  description String?   @db.Text
+  startAt     DateTime  @db.Timestamptz()
+  endAt       DateTime? @db.Timestamptz()
+
+  // тип события (для цвета/иконки в календаре)
+  typeValue String?    @db.VarChar(30)
+  type      EventType? @relation(fields: [typeValue], references: [value], onDelete: SetNull)
+
+  // автор
+  createdById Int?
+  createdBy   User? @relation("CalendarCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  // участники (many-to-many через EventParticipant)
+  participants EventParticipant[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz()
+  updatedAt DateTime @updatedAt      @db.Timestamptz()
+
+  @@index([startAt])
+  @@index([createdById])
+}
+
+model EventParticipant {
+  eventId Int
+  event   Calendar @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @db.Timestamptz()
+
+  @@id([eventId, userId])
+  @@index([userId])
+}
+
+model EventType {
+  value       String     @id @db.VarChar(30)
+  description String     @db.VarChar(255)
+  color       String     @db.VarChar(7)   // #RRGGBB
+  events      Calendar[]
+}
+
+// ============================================================
+// Общий чат (модуль 4)
+// ============================================================
+
+model ChatMessage {
+  id     Int    @id @default(autoincrement())
+  userId Int
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  text   String @db.VarChar(1000)
+
+  createdAt DateTime @default(now()) @db.Timestamptz()
+
+  @@index([createdAt])
+  @@index([userId])
+}
