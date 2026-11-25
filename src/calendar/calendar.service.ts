@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
@@ -23,6 +23,7 @@ export class CalendarService {
   }
 
   async create(dto: CreateEventDto, userId: number) {
+    this.validateTimeBounds(dto.date, dto.endAt);
     const event = await this.db.calendar.create({
       data: {
         title: dto.title,
@@ -43,6 +44,7 @@ export class CalendarService {
   }
 
   async update(id: number, dto: UpdateEventDto) {
+    this.validateTimeBounds(dto.date, dto.endAt);
     const exists = await this.db.calendar.findUnique({ where: { id } });
     if (!exists) throw new NotFoundException(`Мероприятие с id=${id} не найдено`);
 
@@ -79,5 +81,17 @@ export class CalendarService {
     const exists = await this.db.calendar.findUnique({ where: { id } });
     if (!exists) throw new NotFoundException(`Мероприятие с id=${id} не найдено`);
     await this.db.calendar.delete({ where: { id } });
+  }
+
+  private validateTimeBounds(date: string, endAt?: string | null) {
+  if (!endAt) return;
+  const startAt = new Date(date);
+  const end = new Date(endAt);
+  if (end <= startAt) {
+    throw new BadRequestException({
+      message: 'Дата окончания должна быть позже даты начала',
+      error: 'Bad Request',
+    });
+  }
   }
 }
